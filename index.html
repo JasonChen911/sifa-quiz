@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>思想道德与法治 · 章节练习</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 18px;max-width:780px;color:#192c38;background:#fafbfc;font:16px/1.65 system-ui,sans-serif}header,nav,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #dde4ea;padding-bottom:16px}header strong{font-size:20px}nav{margin:22px 0}button,select,label{background:white;border:1px solid #ccd6dc;border-radius:7px;padding:9px 13px;color:inherit;font:inherit;font-size:15px;cursor:pointer}button.active,#submit{background:#126857;color:white;border-color:#126857}button:disabled{opacity:.5;cursor:default}progress{width:100%;height:6px;accent-color:#126857}small,#stats,details{color:#526774;font-size:14px}h2{font-size:20px;white-space:pre-wrap;margin:20px 0}#opts button{width:100%;text-align:left;margin-bottom:10px;display:flex;gap:14px;padding:13px;white-space:pre-wrap;opacity:1}#opts .picked{border-color:#126857;background:#edf7f6}#opts .right{background:#e1f5ed;border-color:#218165}#opts .wrong{background:#fff0ec;border-color:#b64c36}footer{margin:24px 0}#submit,#stats{margin-left:auto}#result{white-space:pre-wrap}details{margin-top:28px}pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%}button:focus-visible{outline:3px solid #72adfc}
+</style>
+<header><strong>思想道德与法治</strong><label>导入题库<input type="file" hidden accept=".json" id="file"></label></header>
+<nav><select id="chapter" aria-label="章节"></select><button id="seq">正序</button><button id="mix">乱序</button><button id="reset">重练</button></nav>
+<div class="row"><small id="meta"></small><span id="stats"></span></div><progress value="0" max="1"></progress>
+<main><h2></h2><div id="opts"></div><div id="result" role="status"></div></main>
+<footer><button id="prev">上一题</button><button id="next">下一题</button><button id="submit">提交</button></footer>
+<small>数字键或字母选项作答，回车提交或继续，← → 切题。进度保存在本机。</small>
+<details><summary>题库格式与隐私</summary><p>导入 JSON 数组，按原题顺序排列。答案可留空，留空时只记录选择。导入的题库只存于此浏览器。</p><pre>[{"chapter":"第一章","number":1,"text":"题干","options":["选项一","选项二"],"answer":"AB","type":"多选","explanation":"解析"}]</pre></details>
+<script src="bank.js"></script><script>
+const $=s=>document.querySelector(s), el=id=>$('#'+id), key='sifa1', read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+let bank=read(key+'bank')||window.bank, s=read(key), pick=[], letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{el('stats').textContent+=' · 无法保存'}}
+function start(mode,chapter){
+ let order=bank.map((_,i)=>i).filter(i=>!chapter||bank[i].chapter===chapter);
+ if(mode)for(let i=order.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+ s={mode,chapter,order,pos:0,done:{},size:bank.length};draw()
+}
+function init(){
+ el('chapter').replaceChildren(new Option('全部章节',''));
+ for(let ch of new Set(bank.map(q=>q.chapter)))el('chapter').add(new Option(ch,ch));
+ if(!s||s.size!==bank.length)start(false,'');else draw()
+}
+function answer(q){return [...new Set((q.answer||'').toUpperCase().replace(/[^A-Z]/g,''))].sort().join('')}
+function draw(){
+ let {order,pos,mode,chapter,done}=s,i=order[pos],q=bank[i],n=order.length,d=Object.keys(done);
+ el('chapter').value=chapter;el('seq').classList.toggle('active',!mode);el('mix').classList.toggle('active',mode);
+ el('prev').disabled=!pos;el('next').disabled=pos>=n-1;el('submit').disabled=!q;
+ el('opts').replaceChildren();el('result').textContent='';
+ $('progress').max=n||1;$('progress').value=d.length;
+ let scored=d.filter(k=>answer(bank[k]));
+ el('stats').textContent='已答 '+d.length+'/'+n+(scored.length?' · 正确 '+scored.filter(k=>done[k]===answer(bank[k])).length+'/'+scored.length:'');
+ save();
+ if(!q){$('h2').textContent='尚未导入题库';el('meta').textContent='章节练习';el('result').textContent='点击右上角「导入题库」选择 JSON 文件。';return}
+ let a=answer(q),multi=a.length>1||/多选/.test(q.type),locked=i in done;
+ pick=[...(done[i]||'')];el('meta').textContent=(pos+1)+' / '+n+'　'+q.chapter+' · '+(q.type||(multi?'多选':'单选'))+(q.number?' · 原题 '+q.number:'');
+ $('h2').textContent=q.text;
+ if(q.image&&/^data:image\/(png|jpeg|webp);base64,/.test(q.image)){let im=new Image();im.src=q.image;el('opts').append(im)}
+ q.options.forEach((x,j)=>{
+ let l=letters[j],b=document.createElement('button'),tag=document.createElement('b');tag.textContent=l;b.append(tag,x);b.disabled=locked;
+ let on=pick.includes(l);b.setAttribute('aria-pressed',on);
+ b.className=locked&&a?(a.includes(l)?'right':on?'wrong':''):on?'picked':'';
+ if(locked&&on)tag.textContent+=' ✓';
+ b.onclick=()=>{pick=multi?(pick.includes(l)?pick.filter(v=>v!==l):[...pick,l]):[l];[...document.querySelectorAll('#opts button')].forEach((v,k)=>{let yes=pick.includes(letters[k]);v.classList.toggle('picked',yes);v.setAttribute('aria-pressed',yes)});el('submit').disabled=!pick.length};
+ el('opts').append(b)
+ });
+ el('submit').disabled=locked?d.length===n:!pick.length;el('submit').textContent=locked?(d.length===n?'已完成':'下一道未答题'):'提交';
+ if(locked)el('result').textContent=(a?(done[i]===a?'正确':'回答错误')+'　答案 '+a:'暂无标准答案')+'　你的选择 '+done[i]+(q.explanation?'\n'+q.explanation:'')
+}
+el('submit').onclick=()=>{let i=s.order[s.pos];if(i in s.done){let p=s.order.findIndex((v,j)=>j>s.pos&&!(v in s.done));s.pos=p<0?s.order.findIndex(v=>!(v in s.done)):p}else s.done[i]=pick.sort().join('');draw()};
+el('prev').onclick=()=>{s.pos--;draw()};el('next').onclick=()=>{s.pos++;draw()};
+function restart(m){if(Object.keys(s.done).length&&!confirm('重新开始将清空本轮进度，继续吗？')){el('chapter').value=s.chapter;return}start(m,el('chapter').value)}
+el('seq').onclick=()=>s.mode&&restart(false);el('mix').onclick=()=>!s.mode&&restart(true);el('reset').onclick=el('chapter').onchange=()=>restart(s.mode);
+el('file').onchange=async e=>{try{
+ let data=JSON.parse(await e.target.files[0].text());
+ if(!Array.isArray(data)||!data.length||!data.every(q=>typeof q.chapter==='string'&&q.chapter.trim()&&typeof q.text==='string'&&q.text.trim()&&Array.isArray(q.options)&&q.options.length>=2&&q.options.length<=26&&q.options.every(x=>typeof x==='string')&&(!q.answer||(/^[A-Za-z,， ]+$/.test(q.answer)&&[...answer(q)].every(l=>letters.indexOf(l)<q.options.length)))))throw Error();
+ if(bank.length&&!confirm('替换题库并开始新一轮？'))return;
+ localStorage.setItem(key+'bank',JSON.stringify(data));bank=data;s=null;init()
+ }catch{alert('请检查 JSON 格式或浏览器存储空间。')}finally{e.target.value=''}};
+document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('select,input,summary'))return;
+ let k=e.key.toUpperCase(),id={ENTER:'submit',ARROWLEFT:'prev',ARROWRIGHT:'next'}[k],j=/^[1-9]$/.test(k)?+k-1:letters.indexOf(k);
+ if(id||j>=0){e.preventDefault();(id?el(id):document.querySelectorAll('#opts button')[j])?.click()}};
+init()
+</script></html>
